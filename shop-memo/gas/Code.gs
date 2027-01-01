@@ -1,10 +1,13 @@
 /**
  * お店メモ API（スプレッドシート「お店メモ」に付ける Google Apps Script）
  *
- * GET  ?token=...                                   全行を返す
+ * POST {token, action:'list'}                       全行を返す
  * POST {token, id, name, ...}                       id が一致する行を更新、なければ追加
  * POST {token, action:'update', id, ...}            更新だけ（行がなければ not_found）
  * POST {token, action:'delete', id}                 削除
+ *
+ * 読み込みも POST にしているのは、トークンを URL に付けないため（URL は履歴やログに残りやすい）。
+ * GET ではデータを返しません。
  *
  * 応答は必ず JSON で {ok:true, ...} か {ok:false, error:'コード', message:'説明'}。
  * Apps Script は HTTP ステータスを変えられないので、失敗も 200 で返ります。ok を見てください。
@@ -32,10 +35,9 @@ function setup() {
 }
 
 // ---------- 入口 ----------
-function doGet(e) {
+function doGet() {
   return respond_(function () {
-    checkToken_(e && e.parameter && e.parameter.token);
-    return listShops_();
+    throw apiError_('use_post', "このAPIは POST で呼び出してください（読み込みは action: 'list'）");
   });
 }
 
@@ -52,6 +54,7 @@ function doPost(e) {
     }
     checkToken_(body.token);
     var action = body.action || 'upsert';
+    if (action === 'list') return listShops_();
     if (action === 'delete') return deleteShop_(body);
     if (action === 'update' || action === 'upsert') return saveShop_(body, action);
     throw apiError_('bad_request', '不明な action です: ' + action);

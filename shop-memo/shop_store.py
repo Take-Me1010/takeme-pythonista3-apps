@@ -128,14 +128,11 @@ class ApiStore(BaseStore):
         self.token = token
         self._pending_add = None      # (内容, request_id)。同じ内容の送り直しを見分ける
 
-    def _call(self, body=None):
-        """body があれば POST、なければ GET。エラー文にトークン入りのURLを含めないこと"""
+    def _call(self, body):
+        """読み込みも含めて必ず POST で送る。トークンは URL に付けず本文に入れる（履歴やログに残さないため）"""
         try:
             # Apps Script は結果を別URLへの 302 で返す。requests が自動で追いかけてくれる
-            if body is None:
-                r = requests.get(self.url, params={'token': self.token}, timeout=TIMEOUT)
-            else:
-                r = requests.post(self.url, json=dict(body, token=self.token), timeout=TIMEOUT)
+            r = requests.post(self.url, json=dict(body, token=self.token), timeout=TIMEOUT)
         except requests.exceptions.Timeout:
             raise StoreError('時間内に応答がありませんでした') from None
         except requests.exceptions.RequestException:
@@ -168,7 +165,7 @@ class ApiStore(BaseStore):
     def load(self):
         with self._lock:
             try:
-                res = self._call()
+                res = self._call({'action': 'list'})
             except StoreError:
                 self.offline = True
                 raise
